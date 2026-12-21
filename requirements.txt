@@ -1,0 +1,5 @@
+requests
+nvidia-ml-py
+psutil
+pandas
+matplotlib

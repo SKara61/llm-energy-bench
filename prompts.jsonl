@@ -1,0 +1,20 @@
+{"id": "qa_01", "category": "qa", "prompt": "Explain how a heat pump works in simple terms."}
+{"id": "qa_02", "category": "qa", "prompt": "What are the main differences between TCP and UDP?"}
+{"id": "qa_03", "category": "qa", "prompt": "Why do data centers use raised floors and hot/cold aisles?"}
+{"id": "qa_04", "category": "qa", "prompt": "What causes the seasons on Earth?"}
+{"id": "reason_01", "category": "reasoning", "prompt": "A train leaves at 14:10 and travels 180 km at 72 km/h. At what time does it arrive? Show your steps."}
+{"id": "reason_02", "category": "reasoning", "prompt": "If 5 machines make 5 widgets in 5 minutes, how long do 100 machines take to make 100 widgets? Explain."}
+{"id": "reason_03", "category": "reasoning", "prompt": "A server rack draws 12 kW and runs 24/7. Electricity costs $0.11 per kWh. What is the yearly cost? Show the calculation."}
+{"id": "reason_04", "category": "reasoning", "prompt": "Sort these numbers and find the median: 17, 4, 23, 8, 15, 42, 16."}
+{"id": "code_01", "category": "code", "prompt": "Write a Python function that checks whether a string is a palindrome, ignoring spaces and case."}
+{"id": "code_02", "category": "code", "prompt": "Write a C function that reverses a singly linked list in place."}
+{"id": "code_03", "category": "code", "prompt": "Write a Python script that reads a CSV file and prints the average of a column named 'power_w'."}
+{"id": "code_04", "category": "code", "prompt": "Explain what this regex matches: ^[A-Z]{2}\\d{4}$"}
+{"id": "sum_01", "category": "summarization", "prompt": "Summarize in three sentences: Data centers consume a growing share of global electricity. Cooling can account for a large fraction of a facility's energy use. Operators measure efficiency with PUE, the ratio of total facility power to IT power. Techniques such as free cooling, liquid cooling and higher inlet temperatures can reduce PUE. At the same time, AI workloads increase rack power density, which pushes operators toward liquid cooling."}
+{"id": "sum_02", "category": "summarization", "prompt": "Summarize the pros and cons of remote work in a short bullet list."}
+{"id": "sum_03", "category": "summarization", "prompt": "Give a one-paragraph summary of how the internet routes a packet from a laptop to a web server."}
+{"id": "sum_04", "category": "summarization", "prompt": "Summarize the key ideas of supervised versus unsupervised learning."}
+{"id": "creative_01", "category": "creative", "prompt": "Write a short story (about 150 words) about a robot that maintains servers at night."}
+{"id": "creative_02", "category": "creative", "prompt": "Write a product description for a smart water bottle."}
+{"id": "creative_03", "category": "creative", "prompt": "Write a friendly email inviting classmates to a study group."}
+{"id": "creative_04", "category": "creative", "prompt": "Describe a sunrise over the Bosphorus in vivid detail."}
