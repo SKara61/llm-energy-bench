@@ -19,6 +19,17 @@ consumer laptop GPU (RTX 5080 Laptop).
 - 20 fixed prompts in 5 categories (QA, reasoning, code, summarization,
   creative), each repeated several times.
 
+## Methodology notes
+
+- **Use `127.0.0.1`, not `localhost`.** On Windows, `localhost` resolves to IPv6
+  first; Ollama listens on IPv4 only, so each request waited ~2 s before
+  falling back. That idle time was counted as inference energy and inflated
+  J/token by ~13% in pilot runs.
+- **GPU mode matters.** In dGPU-only ("Ultimate") mode the display also runs on
+  the RTX GPU: idle power was ~32 W vs ~16 W in hybrid ("Optimized") mode, and
+  J/token was ~36% higher in a small pilot (`results/pilot_ultimate_vs_optimized.csv`).
+  All experiments use hybrid mode.
+
 ## Setup (Windows)
 
 1. Install [Ollama](https://ollama.com/download) and pull models, e.g.:

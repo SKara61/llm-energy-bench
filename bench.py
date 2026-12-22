@@ -30,7 +30,9 @@ try:
 except ImportError:
     psutil = None
 
-OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+# Use 127.0.0.1, not "localhost": on Windows, "localhost" tries IPv6 (::1) first
+# and Ollama only listens on IPv4, adding ~2 s of idle wait to every request.
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 
 
 # --------------------------------------------------------------------------- #
@@ -177,7 +179,8 @@ def measure_idle(mon, seconds):
 CSV_FIELDS = [
     "timestamp", "tag", "power_source", "gpu", "model", "quant", "param_size",
     "run", "prompt_id", "category", "prompt_tokens", "output_tokens",
-    "duration_s", "gen_tok_per_s", "energy_j", "energy_method", "idle_w",
+    "duration_s", "load_s", "prompt_eval_s", "eval_s", "ollama_total_s",
+    "overhead_s", "gen_tok_per_s", "energy_j", "energy_method", "idle_w",
     "dynamic_energy_j", "j_per_token", "dynamic_j_per_token",
     "avg_power_w", "max_power_w", "max_temp_c", "n_samples",
 ]
@@ -251,6 +254,9 @@ def main():
                               else m["energy_integrated_j"])
                     dyn = max(energy - idle_w * m["duration_s"], 0.0)
                     eval_s = (res.get("eval_duration", 0) or 0) / 1e9
+                    load_s = (res.get("load_duration", 0) or 0) / 1e9
+                    pe_s = (res.get("prompt_eval_duration", 0) or 0) / 1e9
+                    tot_s = (res.get("total_duration", 0) or 0) / 1e9
                     row = {
                         "timestamp": datetime.now().isoformat(timespec="seconds"),
                         "tag": args.tag,
@@ -265,6 +271,11 @@ def main():
                         "prompt_tokens": res.get("prompt_eval_count", 0),
                         "output_tokens": out_tok,
                         "duration_s": round(m["duration_s"], 3),
+                        "load_s": round(load_s, 3),
+                        "prompt_eval_s": round(pe_s, 3),
+                        "eval_s": round(eval_s, 3),
+                        "ollama_total_s": round(tot_s, 3),
+                        "overhead_s": round(m["duration_s"] - pe_s - eval_s, 3),
                         "gen_tok_per_s": round(out_tok / eval_s, 2) if eval_s else "",
                         "energy_j": round(energy, 3),
                         "energy_method": method,
@@ -289,7 +300,9 @@ def main():
                     if eval_s:
                         tps.append(out_tok / eval_s)
                     print(f"  run {run} | {p['id']:<12} | {out_tok:>4} tok | "
-                          f"{m['avg_power_w']:6.1f} W | {row['j_per_token']} J/tok")
+                          f"{m['avg_power_w']:6.1f} W | {row['j_per_token']} J/tok | "
+                          f"load {load_s:.2f}s prompt {pe_s:.2f}s gen {eval_s:.2f}s "
+                          f"total {m['duration_s']:.2f}s")
                     time.sleep(args.cooldown)
 
             if jpt:
