@@ -1,0 +1,6 @@
+model,n,j_per_token,j_per_token_p25,j_per_token_p75,dynamic_j_per_token,tok_per_s,avg_power_w,idle_w,max_temp_c,size,quant,weights_gb
+qwen2.5:3b-instruct-q4_K_M,60,0.511,0.5036,0.525,0.4277,174.485,58.495,13.84,70,3B,Q4,1.9
+qwen2.5:3b-instruct-q8_0,60,0.7999,0.7798,0.8201,0.6865,119.785,68.225,13.27,72,3B,Q8,3.3
+qwen2.5:3b-instruct-fp16,60,1.317,1.3019,1.3323,1.106,69.37,77.395,14.36,74,3B,FP16,6.2
+qwen2.5:7b,60,1.073,1.0565,1.0832,0.9114,85.31,74.835,13.5,74,7B,Q4,4.7
+qwen2.5:7b-instruct-q8_0,60,1.5389,1.5254,1.561,1.2965,58.23,79.23,13.93,74,7B,Q8,8.1

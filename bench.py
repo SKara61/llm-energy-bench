@@ -129,6 +129,15 @@ def ollama_show(model):
     return d.get("quantization_level", ""), d.get("parameter_size", "")
 
 
+def ollama_unload(model):
+    """Evict the model from VRAM so the next model is measured alone."""
+    try:
+        requests.post(f"{OLLAMA_URL}/api/generate",
+                      json={"model": model, "keep_alive": 0}, timeout=60)
+    except requests.RequestException:
+        pass
+
+
 def ollama_generate(model, prompt, num_predict, seed):
     payload = {
         "model": model,
@@ -233,6 +242,9 @@ def main():
         for model in args.model:
             quant, psize = ollama_show(model)
             print(f"\n=== {model} ({psize}, {quant}) ===")
+            for other in args.model:
+                if other != model:
+                    ollama_unload(other)
 
             print("  warm-up (loads model into VRAM)...")
             ollama_generate(model, "Say hello.", 16, seed=0)
@@ -308,6 +320,8 @@ def main():
             if jpt:
                 print(f"  >> {model}: median {statistics.median(jpt):.3f} J/token, "
                       f"median {statistics.median(tps):.1f} tok/s")
+            ollama_unload(model)
+            time.sleep(5)  # let the GPU settle before the next model
 
     pynvml.nvmlShutdown()
     print(f"\nSaved: {args.out}\n       {resp_path}")

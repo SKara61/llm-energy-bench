@@ -19,6 +19,44 @@ consumer laptop GPU (RTX 5080 Laptop).
 - 20 fixed prompts in 5 categories (QA, reasoning, code, summarization,
   creative), each repeated several times.
 
+## Results: Experiment 1 (quantization)
+
+Qwen2.5 3B and 7B, Ollama, RTX 5080 Laptop GPU, hybrid GPU mode, ASUS
+"Performance" mode, AC power. 20 prompts x 3 runs = 60 requests per model,
+up to 256 output tokens each. Reproduce the figures with `python analyze.py`.
+
+![J/token per configuration](results/figures/exp1_j_per_token.png)
+
+| Model | Quant | Weights (GB) | J/token | Dynamic J/token | tok/s | Avg power (W) |
+|---|---|---|---|---|---|---|
+| 3B | Q4 | 1.9 | 0.511 | 0.428 | 174 | 58 |
+| 3B | Q8 | 3.3 | 0.800 | 0.687 | 120 | 68 |
+| 3B | FP16 | 6.2 | 1.317 | 1.106 | 69 | 77 |
+| 7B | Q4 | 4.7 | 1.073 | 0.911 | 85 | 75 |
+| 7B | Q8 | 8.1 | 1.539 | 1.296 | 58 | 79 |
+
+**Key findings**
+
+1. **Q4 uses 2.6x less energy per token than FP16** on the 3B model
+   (0.51 vs 1.32 J/token) and generates 2.5x faster.
+2. **Energy per token is almost linear in model size in bytes**
+   (J/token = 0.167 x GB + 0.24, R^2 = 0.99). Token generation is
+   memory-bandwidth bound: every token reads all the weights once, so fewer
+   bytes means fewer joules.
+3. **A bigger quantized model can be cheaper than a smaller full-precision
+   one:** 7B-Q4 (1.07 J/token) costs less than 3B-FP16 (1.32 J/token).
+   Output quality is not measured yet (next step).
+
+![J/token vs weight size](results/figures/exp1_j_vs_weights.png)
+
+**Unplanned finding: screen-off throttling.** When the laptop display turned
+off mid-run, the GPU was capped at ~33 W, generation slowed ~11x and energy per
+token rose ~4x. These 41 requests are excluded from the table above (the two
+affected models were re-measured with the display kept on) and kept in
+`results/exp1_quant.csv` for reference.
+
+![Screen-off throttling](results/figures/exp1_screen_off_throttle.png)
+
 ## Methodology notes
 
 - **Use `127.0.0.1`, not `localhost`.** On Windows, `localhost` resolves to IPv6
@@ -29,6 +67,8 @@ consumer laptop GPU (RTX 5080 Laptop).
   the RTX GPU: idle power was ~32 W vs ~16 W in hybrid ("Optimized") mode, and
   J/token was ~36% higher in a small pilot (`results/pilot_ultimate_vs_optimized.csv`).
   All experiments use hybrid mode.
+- **Keep the display on.** With the screen off, the laptop's power policy caps
+  the GPU at ~33 W. Run `powercfg /change monitor-timeout-ac 0` before long runs.
 
 ## Setup (Windows)
 
@@ -72,6 +112,7 @@ Outputs:
 ## Status
 
 - [x] Measurement script
-- [ ] Experiment 1-4
-- [ ] Plots
+- [x] Experiment 1 (quantization) + plots
+- [ ] Quality check of outputs per quantization level
+- [ ] Experiments 2-4
 - [ ] Write-up
