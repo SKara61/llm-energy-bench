@@ -185,11 +185,67 @@ def measure_idle(mon, seconds):
     return e / m["duration_s"]
 
 
+def keep_awake():
+    """Windows: block sleep, display-off and screen saver while this process runs."""
+    if sys.platform == "win32":
+        import ctypes
+        # ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000003)
+
+
+def counter_check(mon, model, seconds, skip=3.0):
+    """Counter power / sampled power under continuous load (healthy: about 1).
+
+    Sampled power is a moving average that lags on short requests but is
+    reliable under steady load, so it can validate the energy counter."""
+    stop = threading.Event()
+    errors = []
+
+    def load():
+        while not stop.is_set():
+            try:
+                ollama_generate(model, "Write a very long story about a lighthouse.", 1024, 0)
+            except requests.RequestException as e:
+                errors.append(e)
+                return
+
+    t = threading.Thread(target=load, daemon=True)
+    t.start()
+    time.sleep(skip)
+    mon.start()
+    time.sleep(seconds)
+    m = mon.stop()
+    stop.set()
+    t.join()
+    if errors:
+        sys.exit(f"Counter check failed, Ollama error: {errors[0]}")
+    counter_w = m["energy_counter_j"] / m["duration_s"]
+    return counter_w / m["avg_power_w"], counter_w, m["avg_power_w"]
+
+
+def wait_for_counter(mon, model, seconds, tolerance, max_minutes):
+    """Keep the GPU loaded until the energy counter agrees with sampled power."""
+    print("\nChecking the energy counter against sampled power...")
+    deadline = time.time() + max_minutes * 60
+    good = 0
+    while True:
+        ratio, cw, sw = counter_check(mon, model, seconds)
+        ok = abs(ratio - 1) <= tolerance
+        good = good + 1 if ok else 0
+        print(f"  counter {cw:6.1f} W | sampled {sw:6.1f} W | ratio {ratio:.2f} "
+              f"{'OK' if ok else 'not settled'}")
+        if good >= 2:
+            return
+        if time.time() > deadline:
+            sys.exit(f"Energy counter did not settle in {max_minutes:g} min. "
+                     "No measurements were taken.")
+
+
 CSV_FIELDS = [
     "timestamp", "tag", "power_source", "gpu", "model", "quant", "param_size",
     "run", "prompt_id", "category", "prompt_tokens", "output_tokens",
     "duration_s", "load_s", "prompt_eval_s", "eval_s", "ollama_total_s",
-    "overhead_s", "gen_tok_per_s", "energy_j", "energy_method", "idle_w",
+    "overhead_s", "gen_tok_per_s", "energy_j", "energy_integrated_j", "counter_avg_w", "energy_method", "idle_w",
     "dynamic_energy_j", "j_per_token", "dynamic_j_per_token",
     "avg_power_w", "max_power_w", "max_temp_c", "n_samples",
 ]
@@ -209,6 +265,10 @@ def main():
     ap.add_argument("--idle-seconds", type=float, default=10)
     ap.add_argument("--cooldown", type=float, default=1.0, help="seconds between requests")
     ap.add_argument("--interval", type=float, default=0.1, help="power sampling period (s)")
+    ap.add_argument("--check-seconds", type=float, default=15,
+                    help="length of each energy-counter check window")
+    ap.add_argument("--check-tolerance", type=float, default=0.05)
+    ap.add_argument("--check-max-minutes", type=float, default=20)
     ap.add_argument("--gpu", type=int, default=0)
     ap.add_argument("--tag", default="", help="free label, e.g. turbo-plugged")
     ap.add_argument("--out", default="results/raw.csv")
@@ -231,6 +291,10 @@ def main():
         sys.exit(f"Model(s) not pulled: {missing}. Run: ollama pull <model>")
 
     prompts = load_prompts(args.prompts, args.limit)
+    keep_awake()
+    if mon.has_energy_counter:
+        wait_for_counter(mon, args.model[0], args.check_seconds,
+                         args.check_tolerance, args.check_max_minutes)
     new_file = not os.path.exists(args.out)
 
     with open(args.out, "a", newline="", encoding="utf-8") as fcsv, \
@@ -290,6 +354,8 @@ def main():
                         "overhead_s": round(m["duration_s"] - pe_s - eval_s, 3),
                         "gen_tok_per_s": round(out_tok / eval_s, 2) if eval_s else "",
                         "energy_j": round(energy, 3),
+                        "energy_integrated_j": round(m["energy_integrated_j"], 3),
+                        "counter_avg_w": round(energy / m["duration_s"], 2),
                         "energy_method": method,
                         "idle_w": round(idle_w, 2),
                         "dynamic_energy_j": round(dyn, 3),
@@ -322,6 +388,13 @@ def main():
                       f"median {statistics.median(tps):.1f} tok/s")
             ollama_unload(model)
             time.sleep(5)  # let the GPU settle before the next model
+
+    if mon.has_energy_counter:
+        ratio, cw, sw = counter_check(mon, args.model[-1], args.check_seconds)
+        ollama_unload(args.model[-1])
+        ok = abs(ratio - 1) <= args.check_tolerance
+        print(f"\nFinal counter check: ratio {ratio:.2f} "
+              f"{'OK' if ok else 'WARNING: counter drifted, do not trust energy values'}")
 
     pynvml.nvmlShutdown()
     print(f"\nSaved: {args.out}\n       {resp_path}")

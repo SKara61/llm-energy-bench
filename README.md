@@ -45,7 +45,7 @@ up to 256 output tokens each. Reproduce the figures with `python analyze.py`.
    bytes means fewer joules.
 3. **A bigger quantized model can be cheaper than a smaller full-precision
    one:** 7B-Q4 (1.07 J/token) costs less than 3B-FP16 (1.32 J/token).
-   Output quality is not measured yet (next step).
+   See Experiment 1b for output quality.
 
 ![J/token vs weight size](results/figures/exp1_j_vs_weights.png)
 
@@ -57,16 +57,45 @@ affected models were re-measured with the display kept on) and kept in
 
 ![Screen-off throttling](results/figures/exp1_screen_off_throttle.png)
 
+## Results: Experiment 1b (energy per correct answer)
+
+50 GSM8K math questions, one run per model (`temperature=0`), up to 512 output
+tokens. Reproduce with `python score_quality.py`.
+
+![Energy per correct answer](results/figures/exp1b_energy_per_correct.png)
+
+| Model | Quant | Correct | J/question | J/correct answer | J/correct, offset removed |
+|---|---|---|---|---|---|
+| 3B | Q4 | 45/50 | 187 | 208 | 177 |
+| 3B | Q8 | 45/50 | 218 | 242 | 224 |
+| 3B | FP16 | 47/50 | 362 | 385 | 363 |
+| 7B | Q4 | 46/50 | 263 | 286 | 277 |
+| 7B | Q8 | 47/50 | 349 | 371 | 353 |
+
+- **3B-Q4 is the cheapest per correct answer**, 1.8x less energy than 3B-FP16.
+- **No clear quality loss from quantization was detected.** The models differ by at
+  most 2 of 50 questions, which is within chance. A larger sample is needed to
+  measure small differences.
+- **The 3B-Q4 vs 7B-Q4 gap shrinks from 1.9x per token to 1.4x per question**,
+  because the 3B model writes longer answers (294 vs 221 tokens on average).
+- **Energy caveat.** In this session the counter added about 8-28 J to every request,
+  an offset that was near zero for most models in Experiment 1. The last column removes it
+  with a per-model linear fit (energy vs duration). The ranking is the same either way.
+
 ## Methodology notes
 
 - **Use `127.0.0.1`, not `localhost`.** On Windows, `localhost` resolves to IPv6
   first; Ollama listens on IPv4 only, so each request waited ~2 s before
   falling back. That idle time was counted as inference energy and inflated
   J/token by ~13% in pilot runs.
-- **GPU mode matters.** In dGPU-only ("Ultimate") mode the display also runs on
-  the RTX GPU: idle power was ~32 W vs ~16 W in hybrid ("Optimized") mode, and
-  J/token was ~36% higher in a small pilot (`results/pilot_ultimate_vs_optimized.csv`).
-  All experiments use hybrid mode.
+- **The energy counter can be wrong.** In one session after a reboot, the NVML counter
+  reported up to ~850 W on a GPU limited to 130 W, and the error faded slowly over
+  minutes (`results/exp1b_gsm8k.csv`, energy columns not usable). `bench.py` now
+  compares the counter with sampled power under steady load, and only starts
+  measuring once they agree within 5%.
+- **GPU mode: not established yet.** All experiments use hybrid mode ("Optimized").
+  An early pilot suggested higher J/token in dGPU-only ("Ultimate") mode, but its
+  energy values show a similar fading pattern, so it needs to be repeated.
 - **Keep the display on.** With the screen off, the laptop's power policy caps
   the GPU at ~33 W. Run `powercfg /change monitor-timeout-ac 0` before long runs.
 
@@ -104,15 +133,25 @@ Outputs:
 
 | # | Question | Variable |
 |---|----------|----------|
-| 1 | How much energy does quantization save, and at what quality cost? | FP16 / Q8 / Q4 |
+| 1 | How much energy does quantization save? | FP16 / Q8 / Q4 |
+| 1b | What does it cost in quality? Energy per *correct* answer | GSM8K, 50 questions |
 | 2 | Is a smaller model "good enough" per joule? | 1-3B / 7-8B / 14B |
 | 3 | Is there an efficiency sweet spot below max power? | Silent / Performance / Turbo |
 | 4 | How does batching change J/token? | 1 / 2 / 4 / 8 concurrent requests |
+
+## Data
+
+`prompts_gsm8k.jsonl` is a fixed random sample (seed 42) of 50 questions from the
+GSM8K test set (Cobbe et al., 2021, *Training Verifiers to Solve Math Word
+Problems*), MIT license: https://github.com/openai/grade-school-math
+
+One reference answer was corrected: `gsm_1309` is listed as 2280 in GSM8K, but
+750 + 430 + 700 + 300 = 2180.
 
 ## Status
 
 - [x] Measurement script
 - [x] Experiment 1 (quantization) + plots
-- [ ] Quality check of outputs per quantization level
+- [x] Experiment 1b (accuracy and energy per correct answer, 50 questions)
 - [ ] Experiments 2-4
 - [ ] Write-up
