@@ -35,14 +35,17 @@ up to 256 output tokens each. Reproduce the figures with `python analyze.py`.
 | 7B | Q4 | 4.7 | 1.073 | 0.911 | 85 | 75 |
 | 7B | Q8 | 8.1 | 1.539 | 1.296 | 58 | 79 |
 
+> These values come from the NVML energy counter. Experiment 2 repeats all five
+> models with a more robust method: three agree within 2%, while 3B-Q8 and 3B-FP16
+> read 6-9% too high here. Prefer the Experiment 2 numbers.
+
 **Key findings**
 
 1. **Q4 uses 2.6x less energy per token than FP16** on the 3B model
    (0.51 vs 1.32 J/token) and generates 2.5x faster.
-2. **Energy per token is almost linear in model size in bytes**
-   (J/token = 0.167 x GB + 0.24, R^2 = 0.99). A likely
-   reason: every token reads all the weights once, so fewer bytes means fewer
-   joules. (Experiment 3 shows that GPU clock matters too.)
+2. **Energy per token grows with model size in bytes.** The near-perfect linear fit
+   in the figure below (R^2 = 0.99) did not hold up when a 14B model was added; see
+   Experiment 2.
 3. **A bigger quantized model can be cheaper than a smaller full-precision
    one:** 7B-Q4 (1.07 J/token) costs less than 3B-FP16 (1.32 J/token).
    See Experiment 1b for output quality.
@@ -82,6 +85,32 @@ tokens. Reproduce with `python score_quality.py`.
   an offset that was near zero for most models in Experiment 1. The last column removes it
   with a per-model linear fit (energy vs duration). The ranking is the same either way.
 
+## Results: Experiment 2 (model size)
+
+Six models with the steady-load method (`bench_steady.py`), Performance mode,
+3 runs of 20 prompts each. Reproduce with `python analyze_size.py`.
+
+![J/token vs weights, six models](results/figures/exp2_j_vs_weights.png)
+
+| Model | Quant | Weights (GB) | J/token | tok/s | J/token per GB |
+|---|---|---|---|---|---|
+| 3B | Q4 | 1.9 | 0.504 | 169 | 0.27 |
+| 3B | Q8 | 3.3 | 0.732 | 117 | 0.22 |
+| 3B | FP16 | 6.2 | 1.234 | 69 | 0.20 |
+| 7B | Q4 | 4.7 | 1.056 | 81 | 0.23 |
+| 7B | Q8 | 8.1 | 1.526 | 57 | 0.19 |
+| 14B | Q4 | 9.0 | 2.021 | 43 | 0.23 |
+
+- **A prediction that failed.** The Experiment 1 fit predicted 1.74 J/token for 14B-Q4.
+  The measured value is 2.02, 16% higher.
+- **Bytes explain most of the energy, not all of it** (R^2 = 0.96 over six models).
+  Within each model size, Q4 costs more energy *per gigabyte* than Q8 or FP16. A plausible
+  reason is that Q4 packs more parameters, and so more arithmetic, into each byte.
+  This explanation was formed after seeing the data and is not tested separately.
+- **Power is about the same for every model (85-86 W)**, so in this mode energy per
+  token is essentially set by speed.
+- With this method Q4 uses **2.4x** less energy per token than FP16 on the 3B model.
+
 ## Results: Experiment 3 (laptop power modes)
 
 Qwen2.5 7B Q4, 5 runs of 20 prompts per ASUS power mode, requests sent back to
@@ -116,7 +145,7 @@ back after 60 s of warm-up. Energy is sampled power integrated over time
   minutes (`results/exp1b_gsm8k.csv`, energy columns not usable). `bench.py` now
   compares the counter with sampled power under steady load, and only starts
   measuring once they agree within 5%. `bench_steady.py` avoids the counter
-  entirely; for 7B Q4 it gives 1.05 J/token vs 1.07 in Experiment 1.
+  entirely; it is the preferred method for all new results.
 - **GPU mode: not established yet.** All experiments use hybrid mode ("Optimized").
   An early pilot suggested higher J/token in dGPU-only ("Ultimate") mode, but its
   energy values show a similar fading pattern, so it needs to be repeated.
@@ -178,5 +207,6 @@ One reference answer was corrected: `gsm_1309` is listed as 2280 in GSM8K, but
 - [x] Experiment 1 (quantization) + plots
 - [x] Experiment 1b (accuracy and energy per correct answer, 50 questions)
 - [x] Experiment 3 (power modes)
-- [ ] Experiments 2 and 4
+- [x] Experiment 2 (model size)
+- [ ] Experiment 4 (concurrent requests)
 - [ ] Write-up
