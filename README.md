@@ -40,9 +40,9 @@ up to 256 output tokens each. Reproduce the figures with `python analyze.py`.
 1. **Q4 uses 2.6x less energy per token than FP16** on the 3B model
    (0.51 vs 1.32 J/token) and generates 2.5x faster.
 2. **Energy per token is almost linear in model size in bytes**
-   (J/token = 0.167 x GB + 0.24, R^2 = 0.99). Token generation is
-   memory-bandwidth bound: every token reads all the weights once, so fewer
-   bytes means fewer joules.
+   (J/token = 0.167 x GB + 0.24, R^2 = 0.99). A likely
+   reason: every token reads all the weights once, so fewer bytes means fewer
+   joules. (Experiment 3 shows that GPU clock matters too.)
 3. **A bigger quantized model can be cheaper than a smaller full-precision
    one:** 7B-Q4 (1.07 J/token) costs less than 3B-FP16 (1.32 J/token).
    See Experiment 1b for output quality.
@@ -82,6 +82,29 @@ tokens. Reproduce with `python score_quality.py`.
   an offset that was near zero for most models in Experiment 1. The last column removes it
   with a per-model linear fit (energy vs duration). The ranking is the same either way.
 
+## Results: Experiment 3 (laptop power modes)
+
+Qwen2.5 7B Q4, 5 runs of 20 prompts per ASUS power mode, requests sent back to
+back after 60 s of warm-up. Energy is sampled power integrated over time
+(`bench_steady.py`). Reproduce with `python analyze_power.py`.
+
+![Power modes](results/figures/exp3_power_modes.png)
+
+| Mode | J/token | tok/s | GPU power (W) | GPU clock (MHz) | Memory clock (MHz) |
+|---|---|---|---|---|---|
+| Silent | 1.435 | 38 | 55 | 375 | 9001 |
+| **Performance** | **1.051** | 82 | 86 | 1260 | 9001 |
+| Turbo | 1.180 | 93 | 110 | 1515 | 11101 |
+
+- **The lowest-power mode uses the most energy.** Silent cuts power by 36% but
+  speed by 53%, so each token costs 37% more energy than in Performance mode.
+- **Turbo is 14% faster but costs 12% more energy per token.**
+- **Performance mode is the most efficient of the three.** The true optimum may lie
+  between these presets; only three points were measured.
+- Silent keeps the same memory clock as Performance but drops the GPU clock to
+  375 MHz and runs at half the speed. So speed is not set by memory bandwidth alone.
+- Scope: GPU energy only. CPU, display and fans are not included.
+
 ## Methodology notes
 
 - **Use `127.0.0.1`, not `localhost`.** On Windows, `localhost` resolves to IPv6
@@ -92,7 +115,8 @@ tokens. Reproduce with `python score_quality.py`.
   reported up to ~850 W on a GPU limited to 130 W, and the error faded slowly over
   minutes (`results/exp1b_gsm8k.csv`, energy columns not usable). `bench.py` now
   compares the counter with sampled power under steady load, and only starts
-  measuring once they agree within 5%.
+  measuring once they agree within 5%. `bench_steady.py` avoids the counter
+  entirely; for 7B Q4 it gives 1.05 J/token vs 1.07 in Experiment 1.
 - **GPU mode: not established yet.** All experiments use hybrid mode ("Optimized").
   An early pilot suggested higher J/token in dGPU-only ("Ultimate") mode, but its
   energy values show a similar fading pattern, so it needs to be repeated.
@@ -153,5 +177,6 @@ One reference answer was corrected: `gsm_1309` is listed as 2280 in GSM8K, but
 - [x] Measurement script
 - [x] Experiment 1 (quantization) + plots
 - [x] Experiment 1b (accuracy and energy per correct answer, 50 questions)
-- [ ] Experiments 2-4
+- [x] Experiment 3 (power modes)
+- [ ] Experiments 2 and 4
 - [ ] Write-up
