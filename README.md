@@ -134,6 +134,36 @@ back after 60 s of warm-up. Energy is sampled power integrated over time
   375 MHz and runs at half the speed. So speed is not set by memory bandwidth alone.
 - Scope: GPU energy only. CPU, display and fans are not included.
 
+## Results: Experiment 4 (concurrent requests)
+
+Qwen2.5 7B Q4, Performance mode, Ollama 0.40.26, 1024-token context per request.
+N requests are kept open at all times (`bench_parallel.py`). "Slots" is the server
+setting `OLLAMA_NUM_PARALLEL`. Reproduce with `python analyze_parallel.py`.
+
+![Energy vs concurrency](results/figures/exp4_parallel.png)
+
+| Server slots | Concurrent requests | J/token | Total tok/s | tok/s per request |
+|---|---|---|---|---|
+| 8 | 1 | 1.041 | 86 | 86 |
+| 8 | 2 | 0.994 | 89 | 45 |
+| 8 | 4 | 0.712 | 124 | 31 |
+| 8 | 6 | 0.438 | 201 | 33 |
+| 8 | 7 | 0.335 | 262 | 37 |
+| **8** | **8** | **0.172** | **508** | **64** |
+| 4 | 3 | 0.519 | 170 | 57 |
+| **4** | **4** | **0.296** | **299** | **75** |
+
+- **Eight concurrent requests use 6x less energy per token than one** (0.17 vs 1.04 J).
+  GPU power stays at 87-89 W; the gain comes from doing more work in the same time.
+- **Empty slots are expensive.** The same 4 requests cost 0.71 J/token on an 8-slot
+  server and 0.30 on a 4-slot server, 2.4x less, from one configuration setting.
+- **Practical rule for this setup:** set `OLLAMA_NUM_PARALLEL` to the number of requests
+  you really expect, not to a generous maximum.
+- The slot effect was predicted before the 4-slot run and confirmed by it. The cause inside
+  the inference engine was not investigated. A possible one is that a partly filled
+  batch is split into several GPU passes.
+- Scope: one model, one Ollama version, short prompts. Other engines may behave differently.
+
 ## Methodology notes
 
 - **Use `127.0.0.1`, not `localhost`.** On Windows, `localhost` resolves to IPv6
@@ -208,5 +238,5 @@ One reference answer was corrected: `gsm_1309` is listed as 2280 in GSM8K, but
 - [x] Experiment 1b (accuracy and energy per correct answer, 50 questions)
 - [x] Experiment 3 (power modes)
 - [x] Experiment 2 (model size)
-- [ ] Experiment 4 (concurrent requests)
+- [x] Experiment 4 (concurrent requests)
 - [ ] Write-up

@@ -1,0 +1,5 @@
+timestamp,mode,power_source,gpu,model,quant,concurrency,window,duration_s,active_streams,tokens,tok_per_s,tok_per_s_per_stream,avg_power_w,energy_j,j_per_token,gpu_clock_mhz,mem_clock_mhz,temp_c
+2026-12-28T08:54:03,performance,ac,NVIDIA GeForce RTX 5080 Laptop GPU,qwen2.5:7b,Q4_K_M,4,1,45.0,3.9,13470.3,299.34,74.84,88.69,3990.85,0.2963,1530,9001,76
+2026-12-28T08:54:03,performance,ac,NVIDIA GeForce RTX 5080 Laptop GPU,qwen2.5:7b,Q4_K_M,4,2,45.0,3.89,13479.2,299.54,74.88,88.83,3997.57,0.2966,1530,9001,77
+2026-12-28T08:56:05,performance,ac,NVIDIA GeForce RTX 5080 Laptop GPU,qwen2.5:7b,Q4_K_M,3,1,45.0,2.94,7658.8,170.2,56.73,88.51,3982.82,0.52,1237,9001,77
+2026-12-28T08:56:05,performance,ac,NVIDIA GeForce RTX 5080 Laptop GPU,qwen2.5:7b,Q4_K_M,3,2,45.0,2.94,7682.3,170.72,56.91,88.58,3986.02,0.5189,1245,9001,76
