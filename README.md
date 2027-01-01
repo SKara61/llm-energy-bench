@@ -7,13 +7,28 @@ This project measures **GPU energy per token (J/token)**, throughput and
 power draw for open LLMs served with [Ollama](https://ollama.com), on a
 consumer laptop GPU (RTX 5080 Laptop).
 
+**Read the full story: [What does a local LLM answer cost in energy?](BLOG.md)**
+
+## Key results
+
+| Change | Energy per token |
+|---|---|
+| 8 concurrent requests instead of 1 (7B Q4) | 6x less |
+| Q4 instead of FP16 (3B) | 2.4x less |
+| 4 server slots instead of 8, for the same 4 requests | 2.4x less |
+| "Silent" power mode instead of "Performance" | 37% **more** |
+
+One laptop, one model family, GPU energy only. Details and caveats are below.
+
 ## Method
 
-- GPU energy is read from NVIDIA's hardware energy counter via NVML
-  (`nvmlDeviceGetTotalEnergyConsumption`). If the counter is unavailable,
-  power is sampled every 100 ms and integrated (trapezoid rule).
-- Idle power with the model loaded is measured first, so results are reported
-  both as **total** and **dynamic** (total minus idle) energy.
+- Experiments 2-4 (`bench_steady.py`, `bench_parallel.py`): the GPU is kept under
+  continuous load, power is sampled every 100 ms via NVML and integrated over time.
+- Experiments 1 and 1b (`bench.py`): energy is read per request from NVIDIA's hardware
+  counter (`nvmlDeviceGetTotalEnergyConsumption`), which proved unreliable at times.
+  See the methodology notes.
+- In Experiment 1, idle power with the model loaded is measured first, so results are
+  reported both as **total** and **dynamic** (total minus idle) energy.
 - Generation is deterministic (`temperature=0`, fixed seed) with a fixed
   output cap (`num_predict`, default 256 tokens).
 - 20 fixed prompts in 5 categories (QA, reasoning, code, summarization,
@@ -239,4 +254,4 @@ One reference answer was corrected: `gsm_1309` is listed as 2280 in GSM8K, but
 - [x] Experiment 3 (power modes)
 - [x] Experiment 2 (model size)
 - [x] Experiment 4 (concurrent requests)
-- [ ] Write-up
+- [x] Write-up ([BLOG.md](BLOG.md))
